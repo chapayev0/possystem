@@ -53,6 +53,7 @@ require_once 'config/db_connect.php';
         <a href="reports.php" class="active">Reports & Analytics</a>
         <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
         <a href="users.php">Users (Admin)</a>
+        <a href="logs.php">Activity Logs</a>
         <?php endif; ?>
         <a href="logout.php" style="margin-top: auto; color: red;">Logout</a>
     </div>

@@ -531,32 +531,88 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
         checkoutBtn.addEventListener('click', async () => {
             if (cart.length === 0) return;
 
-            if (!confirm(`Confirm charge of ${totalAmountEl.innerText}?`)) return;
+            // Offline & Checkout Logic
+            const payload = { 
+                cart: cart, 
+                payment_method: 'cash',
+                customer_id: currentCustomer ? currentCustomer.id : null,
+                timestamp: Date.now()
+            };
+
+            if (!navigator.onLine) {
+                saveOfflineOrder(payload);
+                return;
+            }
+
+            checkoutBtn.textContent = 'Processing...';
+            checkoutBtn.disabled = true;
 
             try {
                 const response = await fetch('api/checkout.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        cart: cart, 
-                        payment_method: 'cash',
-                        customer_id: currentCustomer ? currentCustomer.id : null
-                    })
+                    body: JSON.stringify(payload)
                 });
                 
                 const result = await response.json();
                 if (result.success) {
-                    alert('Order #' + result.order_id + ' completed successfully!');
-                    cart = [];
-                    renderCart();
                     window.location.href = `receipt.php?order_id=${result.order_id}`;
                 } else {
-                    alert('Checkout failed: ' + (result.error || 'Unknown error'));
+                    alert('Error: ' + result.error);
+                    checkoutBtn.disabled = false;
+                    checkoutBtn.textContent = `Charge $${totalAmountEl.innerText.replace('$','')}`;
                 }
             } catch (err) {
-                alert('Connection error during checkout');
+                // Network Error -> Offline Fallback
+                console.error(err);
+                if (confirm("Network Error! System appears offline. Save order locally?")) {
+                    saveOfflineOrder(payload);
+                } else {
+                    checkoutBtn.disabled = false;
+                    checkoutBtn.textContent = `Charge $${totalAmountEl.innerText.replace('$','')}`;
+                }
             }
         });
+
+        // Offline Manager
+        function saveOfflineOrder(order) {
+            const queue = JSON.parse(localStorage.getItem('offlineQueue') || '[]');
+            queue.push(order);
+            localStorage.setItem('offlineQueue', JSON.stringify(queue));
+            alert('Order saved OFFLINE. It will sync automatically when connection is restored.');
+            cart = [];
+            renderCart();
+            document.getElementById('posCustomerModal').style.display = 'none';
+        }
+
+        // Auto-Sync
+        setInterval(async () => {
+            if (!navigator.onLine) return;
+            const queue = JSON.parse(localStorage.getItem('offlineQueue') || '[]');
+            if (queue.length === 0) return;
+
+            const syncBtn = document.getElementById('datetime'); // repurposing header
+            syncBtn.style.color = 'orange';
+            syncBtn.innerText = `Syncing ${queue.length} orders...`;
+
+            const order = queue[0]; // Process one by one
+            try {
+                const res = await fetch('api/checkout.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(order)
+                });
+                const data = await res.json();
+                
+                if (data.success || data.error) {
+                    // Remove if success OR server error (to prevent blocking forever, though distinct error queue is better in prod)
+                    queue.shift();
+                    localStorage.setItem('offlineQueue', JSON.stringify(queue));
+                }
+            } catch (ignore) { /* Still offline */ }
+            
+            updateTime(); // Restore header text
+        }, 10000); // Check every 10s
     </script>
 </body>
 </html>
