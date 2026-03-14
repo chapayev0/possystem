@@ -45,18 +45,7 @@ require_once 'config/db_connect.php';
     </style>
 </head>
 <body>
-    <div class="sidebar">
-        <h2>CloudPOS</h2>
-        <a href="pos.php">POS</a>
-        <a href="inventory.php">Inventory</a>
-        <a href="customers.php">Customers</a>
-        <a href="reports.php" class="active">Reports & Analytics</a>
-        <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
-        <a href="users.php">Users (Admin)</a>
-        <a href="logs.php">Activity Logs</a>
-        <?php endif; ?>
-        <a href="logout.php" style="margin-top: auto; color: red;">Logout</a>
-    </div>
+    <?php include 'includes/sidebar.php'; ?>
 
     <div class="main">
         <div style="display:flex; justify-content:space-between; align-items:center;">

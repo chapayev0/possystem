@@ -38,15 +38,7 @@ require_once 'config/db_connect.php';
     </style>
 </head>
 <body>
-    <div class="sidebar">
-        <h2>CloudPOS</h2>
-        <a href="pos.php">POS</a>
-        <a href="inventory.php">Inventory</a>
-        <a href="customers.php">Customers</a>
-        <a href="reports.php">Reports</a>
-        <a href="users.php" class="active">Users (Admin)</a>
-        <a href="logout.php" style="margin-top: auto; color: red;">Logout</a>
-    </div>
+    <?php include 'includes/sidebar.php'; ?>
 
     <div class="main">
         <div class="header">

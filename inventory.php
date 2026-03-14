@@ -56,7 +56,8 @@ $suppliers = $pdo->query("SELECT * FROM suppliers")->fetchAll();
             --success: #28a745;
             --warning: #ffc107;
         }
-        body { font-family: 'Inter', sans-serif; background: var(--bg-secondary); color: var(--text-primary); padding: 20px; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-secondary); color: var(--text-primary); margin: 0; padding: 0; display: flex; height: 100vh; overflow: hidden; }
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; }
         .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
         h1, h2 { margin-bottom: 20px; }
         
@@ -80,6 +81,8 @@ $suppliers = $pdo->query("SELECT * FROM suppliers")->fetchAll();
     </style>
 </head>
 <body>
+    <?php include 'includes/sidebar.php'; ?>
+    <div class="main-content">
     <div class="container">
         <div class="header">
             <h1>Inventory Management</h1>
@@ -136,6 +139,7 @@ $suppliers = $pdo->query("SELECT * FROM suppliers")->fetchAll();
                 <?php endforeach; ?>
             </tbody>
         </table>
+    </div>
     </div>
 
     <!-- Product Modal -->

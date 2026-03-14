@@ -112,30 +112,7 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
 <body>
     <div class="app-container">
         <!-- Sidebar -->
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <div class="sidebar-logo">CloudPOS</div>
-            </div>
-            <nav class="sidebar-nav">
-                <a href="pos.php" class="nav-item active">POS</a>
-                <a href="inventory.php" class="nav-item">Inventory</a>
-                <a href="customers.php" class="nav-item">Customers</a>
-                <a href="reports.php" class="nav-item">Reports</a>
-                <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
-                <a href="users.php" class="nav-item">Users (Admin)</a>
-                <?php endif; ?>
-            </nav>
-            <div class="sidebar-footer">
-                <div class="user-info">
-                    <div class="user-avatar"><?php echo strtoupper(substr($username, 0, 1)); ?></div>
-                    <div class="user-details">
-                        <h4><?php echo htmlspecialchars($username); ?></h4>
-                        <p><?php echo $role; ?></p>
-                    </div>
-                </div>
-                <a href="logout.php" style="display: block; text-align: center; margin-top: 10px; color: var(--accent); text-decoration: none; font-size: 0.85rem;">Logout</a>
-            </div>
-        </aside>
+        <?php include 'includes/sidebar.php'; ?>
 
         <!-- Main Content -->
         <main class="main-content">
