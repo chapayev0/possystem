@@ -123,6 +123,7 @@ if (empty($sidebar_role)) {
         <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
         <a href="users.php" class="pos-nav-item <?= $current_page == 'users.php' ? 'active' : '' ?>">Users (Admin)</a>
         <a href="logs.php" class="pos-nav-item <?= $current_page == 'logs.php' ? 'active' : '' ?>">Activity Log</a>
+        <a href="settings.php" class="pos-nav-item <?= $current_page == 'settings.php' ? 'active' : '' ?>">Settings</a>
         <?php endif; ?>
     </nav>
     <div class="pos-sidebar-footer">

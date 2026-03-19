@@ -28,6 +28,7 @@ try {
     $alters = [];
     if (!in_array('sku', $columns)) $alters[] = "ADD COLUMN sku VARCHAR(50) UNIQUE AFTER id";
     if (!in_array('barcode', $columns)) $alters[] = "ADD COLUMN barcode VARCHAR(100) UNIQUE AFTER sku";
+    if (!in_array('cost_price', $columns)) $alters[] = "ADD COLUMN cost_price DECIMAL(10,2) DEFAULT 0.00 AFTER price";
     if (!in_array('low_stock_threshold', $columns)) $alters[] = "ADD COLUMN low_stock_threshold INT DEFAULT 10 AFTER stock";
     if (!in_array('supplier_id', $columns)) $alters[] = "ADD COLUMN supplier_id INT AFTER category_id";
     if (!in_array('parent_id', $columns)) $alters[] = "ADD COLUMN parent_id INT DEFAULT NULL AFTER id";
@@ -49,15 +50,18 @@ try {
             $name = $_POST['name'];
             $cat_id = $_POST['category_id'];
             $price = $_POST['price'];
+            $cost_price = $_POST['cost_price'] ?? 0;
             $stock = $_POST['stock'];
             $image = $_POST['image'] ?? '📦';
             $sku = $_POST['sku'] ?? null;
             $barcode = $_POST['barcode'] ?? null;
             $threshold = $_POST['low_stock_threshold'] ?? 10;
             $supplier_id = $_POST['supplier_id'] ?: null; // Handle empty string as NULL
+            $parent_id = $_POST['parent_id'] ?: null;
+            $variant_name = $_POST['variant_name'] ?? null;
 
-            $stmt = $pdo->prepare("INSERT INTO products (category_id, name, price, stock, image, sku, barcode, low_stock_threshold, supplier_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$cat_id, $name, $price, $stock, $image, $sku, $barcode, $threshold, $supplier_id]);
+            $stmt = $pdo->prepare("INSERT INTO products (category_id, name, price, cost_price, stock, image, sku, barcode, low_stock_threshold, supplier_id, parent_id, variant_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$cat_id, $name, $price, $cost_price, $stock, $image, $sku, $barcode, $threshold, $supplier_id, $parent_id, $variant_name]);
             echo json_encode(['success' => true]);
             break;
 

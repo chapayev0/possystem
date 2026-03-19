@@ -46,15 +46,24 @@ try {
         $data = $stmt->fetch();
         
         // Profit (Estimated based on current cost) 
-        // Note: Real POS store cost at time of sale in order_items, but we'll approximate for now using current product cost
+        // Gross Profit = (Total Rev - Discounts) - (Quantity * Cost Price)
+        // Taking discount into account by looking at the order's total vs subtotal
         $profitStmt = $pdo->prepare("SELECT 
-            SUM(oi.quantity * (oi.price - p.cost_price)) as gross_profit
+            SUM( (oi.quantity * oi.price) - (oi.quantity * p.cost_price) ) as raw_profit
         FROM order_items oi
         JOIN orders o ON oi.order_id = o.id
         JOIN products p ON oi.product_id = p.id
         WHERE o.created_at BETWEEN ? AND ? AND o.status = 'completed'");
         $profitStmt->execute([$startQuery, $endQuery]);
-        $data['gross_profit'] = $profitStmt->fetchColumn() ?: 0;
+        $rawProfit = $profitStmt->fetchColumn() ?: 0;
+        
+        // Subtract discounts to get true gross profit
+        // We need the sum of discounts for these orders
+        $discStmt = $pdo->prepare("SELECT SUM(discount_amount) FROM orders WHERE created_at BETWEEN ? AND ? AND status = 'completed' $userFilter");
+        $discStmt->execute(getParams([$startQuery, $endQuery], $uParams));
+        $totalDiscount = $discStmt->fetchColumn() ?: 0;
+
+        $data['gross_profit'] = $rawProfit - $totalDiscount;
 
         echo json_encode($data);
     }

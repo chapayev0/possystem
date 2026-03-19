@@ -17,6 +17,9 @@ if (!isset($input['cart']) || empty($input['cart'])) {
 $userId = $_SESSION['user_id'] ?? 1; // Default to 1 (admin) if strictly testing
 $cart = $input['cart'];
 $paymentMethod = $input['payment_method'] ?? 'cash';
+$customerId = $input['customer_id'] ?? null;
+$discountAmount = isset($input['discount']) ? (float)$input['discount'] : 0.00;
+$splitDetails = $input['split_details'] ?? null;
 
 // --- SELF-HEAL SCHEMA START ---
 try {
@@ -80,12 +83,14 @@ try {
         $subtotal += $item['price'] * $item['quantity'];
     }
     
-    $taxAmount = $subtotal * ($taxRate / 100);
-    $totalAmount = $subtotal + $taxAmount;
+    // Apply discount before tax for simplicity, or just subtract from total.
+    $taxableAmount = max(0, $subtotal - $discountAmount);
+    $taxAmount = $taxableAmount * ($taxRate / 100);
+    $totalAmount = $taxableAmount + $taxAmount;
 
     // 3. Create Order
-    $stmt = $pdo->prepare("INSERT INTO orders (user_id, customer_id, subtotal, tax_amount, total_amount, payment_method) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->execute([$userId, $customerId, $subtotal, $taxAmount, $totalAmount, $paymentMethod]);
+    $stmt = $pdo->prepare("INSERT INTO orders (user_id, customer_id, subtotal, discount_amount, tax_amount, total_amount, payment_method) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt->execute([$userId, $customerId, $subtotal, $discountAmount, $taxAmount, $totalAmount, $paymentMethod]);
     $orderId = $pdo->lastInsertId();
 
     // 4. Update Loyalty Points
@@ -101,6 +106,17 @@ try {
     foreach ($cart as $item) {
         $itemStmt->execute([$orderId, $item['id'], $item['quantity'], $item['price']]);
         $stockStmt->execute([$item['quantity'], $item['id']]);
+    }
+
+    // 6. Handle Split Payments if applicable
+    if ($paymentMethod === 'split' && $splitDetails) {
+        $pmStmt = $pdo->prepare("INSERT INTO order_payments (order_id, payment_method, amount) VALUES (?, ?, ?)");
+        if (!empty($splitDetails['cash']) && $splitDetails['cash'] > 0) {
+            $pmStmt->execute([$orderId, 'cash', $splitDetails['cash']]);
+        }
+        if (!empty($splitDetails['card']) && $splitDetails['card'] > 0) {
+            $pmStmt->execute([$orderId, 'card', $splitDetails['card']]);
+        }
     }
 
     $pdo->commit();

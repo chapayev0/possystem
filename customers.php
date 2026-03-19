@@ -92,6 +92,17 @@ require_once 'config/db_connect.php';
         </div>
     </div>
 
+    <!-- History Modal -->
+    <div id="historyModal" class="modal">
+        <div class="modal-content" style="width: 500px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding-bottom:10px; margin-bottom:15px;">
+                <h2 id="historyTitle" style="margin:0;">Purchase History</h2>
+                <button onclick="document.getElementById('historyModal').style.display='none'" style="border:none; background:none; font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div id="historyList" style="max-height:400px; overflow-y:auto;"></div>
+        </div>
+    </div>
+
     <script>
         const grid = document.getElementById('customerGrid');
         const modal = document.getElementById('customerModal');
@@ -126,10 +137,44 @@ require_once 'config/db_connect.php';
                     <p style="color:#666; font-size:0.9rem;">📞 ${c.phone}</p>
                     <p style="color:#666; font-size:0.9rem;">✉️ ${c.email || '-'}</p>
                     <div style="margin-top:10px; font-size:0.85rem; color:#888;">${c.notes || 'No notes'}</div>
-                    <button style="margin-top:10px; padding:5px 10px; border:1px solid #ddd; background:none; border-radius:4px; cursor:pointer;" onclick='editUser(${JSON.stringify(c)})'>Edit</button>
+                    <div style="margin-top:10px; display:flex; gap:10px;">
+                        <button style="padding:5px 10px; border:1px solid #ddd; background:none; border-radius:4px; cursor:pointer;" onclick='editUser(${JSON.stringify(c)})'>Edit</button>
+                        <button style="padding:5px 10px; border:1px solid var(--primary); background:#e8f0fe; color:var(--primary); border-radius:4px; cursor:pointer;" onclick='viewHistory(${c.id}, "${c.name}")'>View History</button>
+                    </div>
                 `;
                 grid.appendChild(card);
             });
+        }
+
+        async function viewHistory(id, name) {
+            const hModal = document.getElementById('historyModal');
+            document.getElementById('historyTitle').innerText = `History for ${name}`;
+            const list = document.getElementById('historyList');
+            list.innerHTML = 'Loading...';
+            hModal.style.display = 'flex';
+
+            try {
+                const res = await fetch(`api/customers.php?action=history&id=${id}`);
+                const data = await res.json();
+                list.innerHTML = '';
+                if(data.length === 0) {
+                    list.innerHTML = '<p>No orders found.</p>';
+                    return;
+                }
+                data.forEach(order => {
+                    list.innerHTML += `
+                        <div style="padding:10px; border-bottom:1px solid #eee; display:flex; justify-content:space-between;">
+                            <div>Order #${order.id} <br><small>${order.created_at}</small></div>
+                            <div style="text-align:right;">
+                                <strong>$${parseFloat(order.total_amount).toFixed(2)}</strong><br>
+                                <a href="receipt.php?order_id=${order.id}" target="_blank" style="font-size:0.8rem;">View Receipt</a>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch(e) {
+                list.innerHTML = 'Error loading history';
+            }
         }
 
         function searchCustomers(term) {

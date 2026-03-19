@@ -99,6 +99,12 @@ $items = $stmt->fetchAll();
                 <span>Subtotal</span>
                 <span>$<?php echo number_format($order['subtotal'], 2); ?></span>
             </div>
+            <?php if (isset($order['discount_amount']) && $order['discount_amount'] > 0): ?>
+            <div class="row" style="color:var(--danger, #dc3545);">
+                <span>Discount</span>
+                <span>-$<?php echo number_format($order['discount_amount'], 2); ?></span>
+            </div>
+            <?php endif; ?>
             <div class="row">
                 <span>Tax</span>
                 <span>$<?php echo number_format($order['tax_amount'], 2); ?></span>
@@ -111,6 +117,17 @@ $items = $stmt->fetchAll();
                 <span>Payment</span>
                 <span><?php echo ucfirst($order['payment_method']); ?></span>
             </div>
+            <?php if($order['payment_method'] === 'split'): 
+                $pmStmt = $pdo->prepare("SELECT * FROM order_payments WHERE order_id = ?");
+                $pmStmt->execute([$orderId]);
+                $payments = $pmStmt->fetchAll();
+                foreach($payments as $pm):
+            ?>
+            <div class="row" style="font-size: 0.8rem; color:#555;">
+                <span style="padding-left:10px;">- <?php echo ucfirst($pm['payment_method']); ?></span>
+                <span>$<?php echo number_format($pm['amount'], 2); ?></span>
+            </div>
+            <?php endforeach; endif; ?>
         </div>
 
         <div class="footer">

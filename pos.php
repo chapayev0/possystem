@@ -121,6 +121,7 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
                     <h2>New Sale</h2>
                 </div>
                 <div class="top-bar-right" style="display:flex; align-items:center; gap:20px;">
+                    <button class="btn" id="recallSaleBtn" onclick="openRecallModal()" style="background:#fbbc04; color:#000; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:600; font-size:0.9rem;">Recall Sale <span id="parkedCount" style="background:white; color:#000; border-radius:50%; padding:2px 6px; font-size:0.75rem;">0</span></button>
                     <div id="customerDisplay" style="cursor:pointer; display:flex; align-items:center; gap:10px;" onclick="openCustomerModal()">
                         <span style="font-weight:600; color:var(--primary);">+ Assign Customer</span>
                     </div>
@@ -161,6 +162,16 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
                         <div style="text-align: center; color: #888; margin-top: 20px;">Cart is empty</div>
                     </div>
                     <div class="cart-summary">
+                        <div class="summary-row" style="align-items:center;">
+                            <span>Discount</span>
+                            <div style="display:flex; align-items:center; gap:5px;">
+                                <input type="number" id="discountInput" value="0" min="0" step="0.01" style="width:60px; padding:4px; text-align:right; border:1px solid var(--border-color); border-radius:4px;">
+                                <select id="discountType" style="padding:4px; border:1px solid var(--border-color); border-radius:4px;">
+                                    <option value="$">$</option>
+                                    <option value="%">%</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="summary-row">
                             <span>Subtotal</span>
                             <span id="subtotalAmount">$0.00</span>
@@ -173,7 +184,10 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
                             <span>Total</span>
                             <span id="totalAmount">$0.00</span>
                         </div>
-                        <button class="btn-checkout" id="checkoutBtn" disabled>Charge $0.00</button>
+                        <div style="display:flex; gap:10px; margin-top:12px;">
+                            <button class="btn-checkout" id="holdBtn" onclick="holdSale()" style="background:#f1f3f4; color:#333; border:1px solid #ccc; flex:1;" disabled>Hold Sale</button>
+                            <button class="btn-checkout" id="checkoutBtn" onclick="openPaymentModal()" style="flex:2;" disabled>Charge $0.00</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -193,6 +207,43 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
         </div>
     </div>
 
+    <!-- Payment Modal -->
+    <div id="paymentModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; z-index:2000;">
+        <div style="background:white; padding:20px; border-radius:10px; width:400px; text-align:center;">
+            <h2 style="margin-top:0;">Payment</h2>
+            <div style="font-size:2rem; font-weight:bold; color:var(--primary); margin:10px 0;" id="payTotalAmount">$0.00</div>
+            
+            <div style="display:flex; gap:10px; justify-content:center; margin-bottom:20px;">
+                <button class="btn" onclick="setPaymentMethod('cash')" id="btnCash" style="flex:1; padding:15px; font-size:1.1rem; border:1px solid var(--primary); background:var(--primary); color:white; border-radius:8px; cursor:pointer;">💵 Cash</button>
+                <button class="btn" onclick="setPaymentMethod('card')" id="btnCard" style="flex:1; padding:15px; font-size:1.1rem; border:1px solid #ccc; background:white; color:#333; border-radius:8px; cursor:pointer;">💳 Card</button>
+                <button class="btn" onclick="setPaymentMethod('split')" id="btnSplit" style="flex:1; padding:15px; font-size:1.1rem; border:1px solid #ccc; background:white; color:#333; border-radius:8px; cursor:pointer;">✂️ Split</button>
+            </div>
+            
+            <div id="splitInputs" style="display:none; margin-bottom:20px; text-align:left;">
+                <label style="display:block; margin-bottom:5px;">Cash Amount</label>
+                <input type="number" id="splitCash" min="0" step="0.01" style="width:100%; padding:10px; margin-bottom:10px; border-radius:5px; border:1px solid #ccc;" oninput="updateSplit('cash')">
+                <label style="display:block; margin-bottom:5px;">Card Amount</label>
+                <input type="number" id="splitCard" min="0" step="0.01" style="width:100%; padding:10px; border-radius:5px; border:1px solid #ccc;" oninput="updateSplit('card')">
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button onclick="document.getElementById('paymentModal').style.display='none'" style="flex:1; padding:12px; background:#f1f3f4; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">Cancel</button>
+                <button id="confirmPayBtn" onclick="processCheckout()" style="flex:2; padding:12px; background:var(--success, #28a745); color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:1.1rem;">Confirm Payment</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recall Modal -->
+    <div id="recallModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; z-index:2000;">
+        <div style="background:white; padding:20px; border-radius:10px; width:450px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h3 style="margin:0;">Parked Sales</h3>
+                <button onclick="document.getElementById('recallModal').style.display='none'" style="border:none; background:none; font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div id="parkedSalesList" style="max-height:300px; overflow-y:auto;"></div>
+        </div>
+    </div>
+
     <script>
         // State
         let allProducts = [];
@@ -200,6 +251,11 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
         let currentCategory = 'all';
         let taxRate = 0;
         let currentCustomer = null;
+        let discountType = '$';
+        let discountValue = 0;
+        let finalTotalAmount = 0;
+        let currentPaymentMethod = 'cash';
+        let parkedSales = JSON.parse(localStorage.getItem('parkedSales') || '[]');
 
         // Elements
         const productsGrid = document.getElementById('productsGrid');
@@ -207,8 +263,27 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
         const searchInput = document.getElementById('searchInput');
         const tabs = document.querySelectorAll('.category-tab');
         const checkoutBtn = document.getElementById('checkoutBtn');
+        const holdBtn = document.getElementById('holdBtn');
         const totalAmountEl = document.getElementById('totalAmount');
         const subtotalAmountEl = document.getElementById('subtotalAmount');
+        const parkedCountEl = document.getElementById('parkedCount');
+        
+        // Discount listeners
+        document.getElementById('discountInput').addEventListener('input', (e) => {
+            discountValue = parseFloat(e.target.value) || 0;
+            renderCart();
+        });
+        document.getElementById('discountType').addEventListener('change', (e) => {
+            discountType = e.target.value;
+            renderCart();
+        });
+
+        function updateParkedCount() {
+            parkedCountEl.innerText = parkedSales.length;
+            parkedCountEl.style.background = parkedSales.length > 0 ? 'red' : 'white';
+            parkedCountEl.style.color = parkedSales.length > 0 ? 'white' : 'black';
+        }
+
 
         // Customer Logic
         function openCustomerModal() {
@@ -255,6 +330,7 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
             fetchSettings();
             fetchProducts();
             updateTime();
+            updateParkedCount();
             setInterval(updateTime, 60000);
         });
 
@@ -477,19 +553,38 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
                 cartItemsContainer.appendChild(div);
             });
 
-            const taxAmount = total * (taxRate / 100);
-            const finalTotal = total + taxAmount;
-
             const formattedSubtotal = total.toFixed(2);
-            const formattedTax = taxAmount.toFixed(2);
-            const formattedTotal = finalTotal.toFixed(2);
-
             subtotalAmountEl.innerText = `$${formattedSubtotal}`;
-            document.querySelector('.summary-row:nth-child(2) span:first-child').innerText = `Tax (${taxRate}%)`;
-            document.querySelector('.summary-row:nth-child(2) span:nth-child(2)').innerText = `$${formattedTax}`;
+
+            // Calculate Discount
+            let discountAmount = 0;
+            if (discountType === '$') {
+                discountAmount = discountValue;
+            } else if (discountType === '%') {
+                discountAmount = total * (discountValue / 100);
+            }
+            // Ensure discount doesn't exceed subtotal
+            discountAmount = Math.min(discountAmount, total);
+
+            const taxableAmount = total - discountAmount;
+            const taxAmount = taxableAmount * (taxRate / 100);
+            finalTotalAmount = taxableAmount + taxAmount;
+
+            const formattedTax = taxAmount.toFixed(2);
+            const formattedTotal = finalTotalAmount.toFixed(2);
+
+            document.querySelector('.summary-row:nth-child(3) span:first-child').innerText = `Tax (${taxRate}%)`;
+            document.querySelector('.summary-row:nth-child(3) span:nth-child(2)').innerText = `$${formattedTax}`;
+            
+            // Show discount row value if > 0
+            if (discountAmount > 0) {
+                 // We kept the input there, no need to inject a new row, just visually it applies to total.
+            }
+
             totalAmountEl.innerText = `$${formattedTotal}`;
-            checkoutBtn.innerText = `Charge $${formattedTotal}`;
+            checkoutBtn.innerText = `Checkout $${formattedTotal}`;
             checkoutBtn.disabled = false;
+            holdBtn.disabled = false;
         }
 
         // Event Listeners
@@ -504,25 +599,162 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
             });
         });
 
-        // Checkout
-        checkoutBtn.addEventListener('click', async () => {
+        // Payment & Hold Sale Logic
+        function holdSale() {
+            if (cart.length === 0) return;
+            const sale = {
+                id: Date.now(),
+                timestamp: new Date().toLocaleTimeString(),
+                cart: JSON.parse(JSON.stringify(cart)),
+                total: finalTotalAmount,
+                discountValue, discountType,
+                customer: currentCustomer
+            };
+            parkedSales.push(sale);
+            localStorage.setItem('parkedSales', JSON.stringify(parkedSales));
+            updateParkedCount();
+            
+            // clear form
+            cart = [];
+            currentCustomer = null;
+            selectCustomer(null);
+            document.getElementById('discountInput').value = 0;
+            discountValue = 0;
+            renderCart();
+            
+            alert('Sale Parked Successfully');
+        }
+
+        function openRecallModal() {
+            if (parkedSales.length === 0) {
+                alert('No parked sales found.');
+                return;
+            }
+            const list = document.getElementById('parkedSalesList');
+            list.innerHTML = '';
+            parkedSales.forEach(s => {
+                const div = document.createElement('div');
+                div.style.cssText = 'padding:15px; border:1px solid #ccc; border-radius:5px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;';
+                div.innerHTML = `
+                    <div>
+                        <strong>${s.timestamp}</strong> - $${s.total.toFixed(2)}<br>
+                        <small>${s.customer ? s.customer.name : 'Walk-in'} - ${s.cart.length} items</small>
+                    </div>
+                    <div>
+                        <button onclick="recallSale(${s.id})" style="padding:8px 15px; background:var(--primary); color:white; border:none; border-radius:4px; cursor:pointer;">Resume</button>
+                        <button onclick="deleteParked(${s.id})" style="padding:8px 15px; background:#ea4335; color:white; border:none; border-radius:4px; cursor:pointer; margin-left:5px;">Discard</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('recallModal').style.display = 'flex';
+        }
+
+        function recallSale(id) {
+            const saleIdx = parkedSales.findIndex(s => s.id === id);
+            if (saleIdx === -1) return;
+            const sale = parkedSales[saleIdx];
+            
+            cart = sale.cart;
+            currentCustomer = sale.customer;
+            selectCustomer(currentCustomer);
+            discountValue = sale.discountValue;
+            discountType = sale.discountType;
+            document.getElementById('discountInput').value = discountValue;
+            document.getElementById('discountType').value = discountType;
+            
+            // remove from parked
+            parkedSales.splice(saleIdx, 1);
+            localStorage.setItem('parkedSales', JSON.stringify(parkedSales));
+            updateParkedCount();
+            
+            document.getElementById('recallModal').style.display = 'none';
+            renderCart();
+        }
+
+        function deleteParked(id) {
+            if(!confirm("Discard this parked sale?")) return;
+            parkedSales = parkedSales.filter(s => s.id !== id);
+            localStorage.setItem('parkedSales', JSON.stringify(parkedSales));
+            updateParkedCount();
+            openRecallModal(); // refresh list
+            if (parkedSales.length === 0) document.getElementById('recallModal').style.display = 'none';
+        }
+
+        function openPaymentModal() {
+            if (cart.length === 0) return;
+            document.getElementById('payTotalAmount').innerText = `$${finalTotalAmount.toFixed(2)}`;
+            setPaymentMethod('cash');
+            document.getElementById('paymentModal').style.display = 'flex';
+        }
+
+        function setPaymentMethod(method) {
+            currentPaymentMethod = method;
+            document.getElementById('btnCash').style.border = method==='cash' ? '2px solid var(--primary)' : '1px solid #ccc';
+            document.getElementById('btnCard').style.border = method==='card' ? '2px solid var(--primary)' : '1px solid #ccc';
+            document.getElementById('btnSplit').style.border = method==='split' ? '2px solid var(--primary)' : '1px solid #ccc';
+            
+            document.getElementById('splitInputs').style.display = method==='split' ? 'block' : 'none';
+            if (method === 'split') {
+                document.getElementById('splitCash').value = (finalTotalAmount/2).toFixed(2);
+                document.getElementById('splitCard').value = (finalTotalAmount/2).toFixed(2);
+            }
+        }
+
+        function updateSplit(source) {
+            const cashEl = document.getElementById('splitCash');
+            const cardEl = document.getElementById('splitCard');
+            let cashVal = parseFloat(cashEl.value) || 0;
+            let cardVal = parseFloat(cardEl.value) || 0;
+            
+            if (source === 'cash') {
+                cardEl.value = Math.max(0, finalTotalAmount - cashVal).toFixed(2);
+            } else {
+                cashEl.value = Math.max(0, finalTotalAmount - cardVal).toFixed(2);
+            }
+        }
+
+        async function processCheckout() {
             if (cart.length === 0) return;
 
-            // Offline & Checkout Logic
+            let discountAmount = 0;
+            let subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+            if (discountType === '$') discountAmount = discountValue;
+            if (discountType === '%') discountAmount = subtotal * (discountValue / 100);
+            discountAmount = Math.min(discountAmount, subtotal);
+
+            let splitDetails = null;
+            if (currentPaymentMethod === 'split') {
+                const cashVal = parseFloat(document.getElementById('splitCash').value) || 0;
+                const cardVal = parseFloat(document.getElementById('splitCard').value) || 0;
+                // basic validation
+                if (Math.abs((cashVal + cardVal) - finalTotalAmount) > 0.05) {
+                    alert("Split amounts must equal total amount!");
+                    return;
+                }
+                splitDetails = { cash: cashVal, card: cardVal };
+            }
+
             const payload = { 
                 cart: cart, 
-                payment_method: 'cash',
+                payment_method: currentPaymentMethod,
+                split_details: splitDetails,
                 customer_id: currentCustomer ? currentCustomer.id : null,
+                discount: discountAmount,
                 timestamp: Date.now()
             };
 
+            const confirmBtn = document.getElementById('confirmPayBtn');
+            confirmBtn.textContent = 'Processing...';
+            confirmBtn.disabled = true;
+
             if (!navigator.onLine) {
                 saveOfflineOrder(payload);
+                document.getElementById('paymentModal').style.display = 'none';
+                confirmBtn.textContent = 'Confirm Payment';
+                confirmBtn.disabled = false;
                 return;
             }
-
-            checkoutBtn.textContent = 'Processing...';
-            checkoutBtn.disabled = true;
 
             try {
                 const response = await fetch('api/checkout.php', {
@@ -536,20 +768,20 @@ $role = ucfirst($_SESSION['role'] ?? 'Cashier');
                     window.location.href = `receipt.php?order_id=${result.order_id}`;
                 } else {
                     alert('Error: ' + result.error);
-                    checkoutBtn.disabled = false;
-                    checkoutBtn.textContent = `Charge $${totalAmountEl.innerText.replace('$','')}`;
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = 'Confirm Payment';
                 }
             } catch (err) {
                 // Network Error -> Offline Fallback
                 console.error(err);
                 if (confirm("Network Error! System appears offline. Save order locally?")) {
                     saveOfflineOrder(payload);
-                } else {
-                    checkoutBtn.disabled = false;
-                    checkoutBtn.textContent = `Charge $${totalAmountEl.innerText.replace('$','')}`;
+                    document.getElementById('paymentModal').style.display = 'none';
                 }
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = 'Confirm Payment';
             }
-        });
+        }
 
         // Offline Manager
         function saveOfflineOrder(order) {
